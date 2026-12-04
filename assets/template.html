@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__WRAPPED_TITLE__</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout: a sideways strip of portrait cards, one per screen, read like a story.
+     Each card is one flat colour, one slowly moving shape and one fact in very large type.
+     One visual world on purpose, so there is no light and dark variant. */
+  --ink: #17120e;
+  --paper: #fff2dc;
+  --violet: #5a2bff;
+  --coral: #f2401d;
+  --lime: #c8f55a;
+  --pink: #ff93d2;
+  --display: "Archivo", "Arial Black", "Helvetica Neue", Arial, sans-serif;
+  --body: "Archivo", system-ui, "Helvetica Neue", Arial, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body {
+  background: color-mix(in srgb, var(--ink) 55%, #000);
+  color: var(--paper);
+  font-family: var(--body);
+  overflow: hidden;
+}
+
+#strip {
+  height: 100%;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+#strip::-webkit-scrollbar { display: none; }
+.card {
+  flex: 0 0 100%;
+  min-width: 0;
+  height: 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  display: grid;
+  place-items: center;
+}
+
+/* Colour pairs. bg is the card, fg the text, ac the one thing that stands out. */
+.k-vl { --bg: var(--violet); --fg: var(--paper); --ac: var(--lime); }
+.k-vp { --bg: var(--violet); --fg: var(--paper); --ac: var(--pink); }
+.k-co { --bg: var(--coral); --fg: var(--ink); --ac: var(--paper); }
+.k-il { --bg: var(--ink); --fg: var(--paper); --ac: var(--lime); }
+.k-ip { --bg: var(--ink); --fg: var(--paper); --ac: var(--pink); }
+.k-pk { --bg: var(--pink); --fg: var(--ink); --ac: var(--violet); }
+.k-li { --bg: var(--lime); --fg: var(--ink); --ac: var(--violet); }
+.k-pa { --bg: var(--paper); --fg: var(--ink); --ac: var(--coral); }
+.k-pv { --bg: var(--paper); --fg: var(--ink); --ac: var(--violet); }
+
+.sheet {
+  /* Every size inside a card is a multiple of --u, so a card scales like a slide. */
+  --u: min(1cqw, 0.6cqh);
+  --tone: color-mix(in srgb, var(--fg) 11%, var(--bg));
+  position: relative;
+  width: min(100%, 520px);
+  height: min(100%, 900px);
+  container-type: size;
+  background: var(--bg);
+  color: var(--fg);
+  overflow: hidden;
+  cursor: pointer;
+}
+@media (min-width: 560px) and (min-height: 600px) {
+  .sheet { border-radius: 28px; height: min(calc(100% - 32px), 900px); }
+}
+.inner {
+  position: absolute;
+  inset: 0 auto 0 50%;
+  translate: -50% 0;
+  width: min(100%, calc(var(--u) * 100));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(var(--u) * 4);
+  padding: calc(var(--u) * 17) calc(var(--u) * 8) calc(var(--u) * 15);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.progress {
+  position: absolute;
+  z-index: 2;
+  top: calc(var(--u) * 5);
+  left: 50%;
+  translate: -50% 0;
+  width: min(100%, calc(var(--u) * 100));
+  padding: 0 calc(var(--u) * 6);
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 2.2);
+}
+.progress div { display: flex; gap: calc(var(--u) * 0.9); }
+.progress i {
+  flex: 1;
+  height: calc(var(--u) * 0.9);
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--fg) 26%, transparent);
+}
+.progress i.done { background: var(--fg); }
+.progress p {
+  display: flex;
+  justify-content: space-between;
+  font: 700 calc(var(--u) * 2.9) / 1 var(--body);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+
+.eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--u) * 2);
+  font: 800 calc(var(--u) * 3.3) / 1.1 var(--body);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.eyebrow b {
+  background: var(--fg);
+  color: var(--bg);
+  padding: 0.3em 0.7em;
+  border-radius: 99px;
+  letter-spacing: 0.08em;
+}
+.line {
+  font: 800 calc(var(--u) * 6.6) / 1.08 var(--display);
+  font-stretch: 112%;
+  text-wrap: balance;
+}
+.line em { font-style: normal; color: var(--ac); }
+.k-co .line em, .k-pa .line em { color: inherit; text-decoration: underline; text-decoration-thickness: 0.09em; text-underline-offset: 0.12em; }
+.big {
+  font: 900 calc(var(--u) * 25) / 0.86 var(--display);
+  font-stretch: 125%;
+  letter-spacing: -0.03em;
+  color: var(--ac);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  transform-origin: left center;
+}
+.big.s3 { font-size: calc(var(--u) * 34); }
+.big.s7 { font-size: calc(var(--u) * 18); }
+.big.s10 { font-size: calc(var(--u) * 13.5); line-height: 0.92; }
+.big.s99 { font-size: calc(var(--u) * 10); line-height: 0.95; }
+.title {
+  font: 900 calc(var(--u) * 12.5) / 0.92 var(--display);
+  font-stretch: 125%;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  color: var(--ac);
+  transform-origin: left center;
+}
+.note {
+  font: 500 calc(var(--u) * 3.9) / 1.32 var(--body);
+  text-wrap: pretty;
+}
+
+.rank { list-style: none; padding: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 1.4); }
+.rank li {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: calc(var(--u) * 6) minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: calc(var(--u) * 2);
+  padding: calc(var(--u) * 2.2) calc(var(--u) * 3);
+  border-radius: calc(var(--u) * 2.4);
+  overflow: hidden;
+}
+.rank li::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 auto 0 0;
+  width: var(--w);
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--fg) 14%, transparent);
+  transform-origin: left;
+}
+.rank .n { font: 900 calc(var(--u) * 4.6) / 1 var(--display); opacity: 0.6; font-variant-numeric: tabular-nums; }
+.rank .nm { font: 800 calc(var(--u) * 5) / 1.1 var(--display); font-stretch: 106%; overflow-wrap: anywhere; }
+.rank .v { font: 600 calc(var(--u) * 3.8) / 1 var(--body); font-variant-numeric: tabular-nums; }
+.rank.lead li:first-child .nm { font-size: calc(var(--u) * 7.4); }
+
+.bars { display: flex; align-items: flex-end; gap: calc(var(--u) * 0.7); height: calc(var(--u) * 30); }
+.bars i {
+  flex: 1;
+  min-width: 0;
+  background: color-mix(in srgb, var(--fg) 30%, transparent);
+  border-radius: calc(var(--u) * 0.8) calc(var(--u) * 0.8) 0 0;
+  transform-origin: bottom;
+}
+.bars i.peak { background: var(--ac); }
+.bars.week { gap: calc(var(--u) * 2.4); height: calc(var(--u) * 34); }
+.bars.week i { border-radius: calc(var(--u) * 1.6) calc(var(--u) * 1.6) 0 0; }
+.axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: calc(var(--u) * -2.6);
+  font: 700 calc(var(--u) * 3) / 1 var(--body);
+  font-variant-numeric: tabular-nums;
+}
+.axis.week { gap: calc(var(--u) * 2.4); justify-content: stretch; }
+.axis.week span { flex: 1; text-align: center; }
+.axis.week span.peak { color: var(--ac); }
+
+.heat {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  grid-template-rows: repeat(7, auto);
+  gap: calc(var(--u) * 0.6);
+  width: min(100%, calc(var(--u) * 6 * var(--weeks)));
+}
+.heat i { aspect-ratio: 1; border-radius: 24%; background: color-mix(in srgb, var(--fg) 12%, transparent); }
+.heat i.l1 { background: color-mix(in srgb, var(--ac) 35%, transparent); }
+.heat i.l2 { background: color-mix(in srgb, var(--ac) 58%, transparent); }
+.heat i.l3 { background: color-mix(in srgb, var(--ac) 80%, transparent); }
+.heat i.l4 { background: var(--ac); }
+.heat i.out { visibility: hidden; }
+
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 2.4); }
+.tile {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 1.4);
+  padding: calc(var(--u) * 3.4);
+  border-radius: calc(var(--u) * 3);
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+}
+.tile.wide { grid-column: 1 / -1; }
+.tile b {
+  font: 900 calc(var(--u) * 9) / 0.95 var(--display);
+  font-stretch: 118%;
+  color: var(--ac);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.k-co .tile b, .k-pa .tile b { color: inherit; }
+.tile span { font: 500 calc(var(--u) * 3.5) / 1.25 var(--body); overflow-wrap: anywhere; }
+
+.sum { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 4.5) calc(var(--u) * 4); }
+.sum > div { min-width: 0; }
+.sum .full { grid-column: 1 / -1; }
+.sum h3 {
+  margin-bottom: calc(var(--u) * 1.6);
+  font: 800 calc(var(--u) * 2.9) / 1 var(--body);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ac);
+}
+.sum ol { list-style: none; padding: 0; font: 800 calc(var(--u) * 4.3) / 1.25 var(--display); overflow-wrap: anywhere; }
+.sum ol span { opacity: 0.6; margin-right: 0.5em; font-variant-numeric: tabular-nums; }
+.sum p { font: 900 calc(var(--u) * 6.4) / 1 var(--display); font-stretch: 118%; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.copy {
+  align-self: flex-start;
+  border: 0;
+  border-radius: 99px;
+  padding: calc(var(--u) * 2.6) calc(var(--u) * 5);
+  background: var(--ac);
+  color: var(--bg);
+  font: 800 calc(var(--u) * 3.8) / 1 var(--body);
+  cursor: pointer;
+}
+.copytext {
+  white-space: pre-wrap;
+  user-select: text;
+  cursor: text;
+  font: 500 calc(var(--u) * 3) / 1.35 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  padding: calc(var(--u) * 3);
+  border-radius: calc(var(--u) * 2);
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+}
+
+/* One shape per card, in a tone close to the card colour so text stays readable on top of it. */
+.decor { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.decor i { position: absolute; display: block; }
+.rings i {
+  width: calc(var(--u) * 150); height: calc(var(--u) * 150);
+  right: calc(var(--u) * -62); bottom: calc(var(--u) * -66);
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle, var(--tone) 0 calc(var(--u) * 5), transparent calc(var(--u) * 5) calc(var(--u) * 10));
+  animation: breathe 9s ease-in-out infinite alternate;
+}
+.burst i {
+  width: calc(var(--u) * 190); height: calc(var(--u) * 190);
+  left: calc(var(--u) * -40); top: calc(var(--u) * -105);
+  border-radius: 50%;
+  background: repeating-conic-gradient(var(--tone) 0 9deg, transparent 9deg 18deg);
+  animation: spin 80s linear infinite;
+}
+.stripes i {
+  inset: -40%;
+  background: repeating-linear-gradient(-35deg, var(--tone) 0 calc(var(--u) * 6), transparent calc(var(--u) * 6) calc(var(--u) * 15));
+  animation: drift 16s ease-in-out infinite alternate;
+}
+.blob i {
+  width: calc(var(--u) * 120); height: calc(var(--u) * 120);
+  right: calc(var(--u) * -50); top: calc(var(--u) * -48);
+  border-radius: 50%;
+  background: var(--tone);
+  animation: breathe 8s ease-in-out infinite alternate;
+}
+.blob i + i {
+  width: calc(var(--u) * 70); height: calc(var(--u) * 70);
+  right: auto; top: auto;
+  left: calc(var(--u) * -28); bottom: calc(var(--u) * -26);
+  background: none;
+  border: calc(var(--u) * 5) solid var(--tone);
+  animation-duration: 11s;
+}
+.check i {
+  inset: 0;
+  background: conic-gradient(var(--tone) 25%, transparent 0 50%, var(--tone) 0 75%, transparent 0) 0 0 / calc(var(--u) * 22) calc(var(--u) * 22);
+  -webkit-mask-image: linear-gradient(to top, #000, transparent 45%);
+  mask-image: linear-gradient(to top, #000, transparent 45%);
+  animation: drift 20s ease-in-out infinite alternate;
+}
+
+@keyframes spin { to { rotate: 360deg; } }
+@keyframes breathe { to { scale: 1.12; } }
+@keyframes drift { to { translate: calc(var(--u) * 12) 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(calc(var(--u) * 6)); } }
+@keyframes pop { from { opacity: 0; transform: scale(0.6) rotate(-4deg); } }
+@keyframes grow { from { transform: scaleY(0); } }
+@keyframes fill { from { transform: scaleX(0); } }
+.on .rise { animation: rise 0.6s cubic-bezier(0.2, 0.9, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 80ms); }
+.on .big, .on .title { animation: pop 0.7s cubic-bezier(0.2, 1.4, 0.3, 1) both; animation-delay: calc(var(--i, 0) * 80ms); }
+.on .bars i { animation: grow 0.7s cubic-bezier(0.2, 0.9, 0.2, 1) both; animation-delay: calc(var(--j, 0) * 18ms + 250ms); }
+.on .rank li::before { animation: fill 0.8s 0.35s cubic-bezier(0.2, 0.9, 0.2, 1) both; }
+.on .heat i { animation: rise 0.4s both; animation-delay: calc(var(--j, 0) * 5ms + 200ms); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before { animation: none !important; }
+}
+
+.nav {
+  position: fixed;
+  z-index: 5;
+  top: 50%;
+  translate: 0 -50%;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--paper);
+  cursor: pointer;
+}
+.nav svg { width: 20px; height: 20px; }
+#prev { left: max(12px, calc(50% - 340px)); }
+#next { right: max(12px, calc(50% - 340px)); }
+.nav:disabled { opacity: 0.25; cursor: default; }
+button:focus-visible { outline: 3px solid var(--lime); outline-offset: 3px; }
+@media (max-width: 700px), (max-height: 599px) {
+  .nav {
+    top: auto;
+    bottom: 10px;
+    translate: none;
+    width: 40px;
+    height: 40px;
+    border-color: transparent;
+    background: color-mix(in srgb, var(--ink) 60%, transparent);
+  }
+  #prev { left: 10px; }
+  #next { right: 10px; }
+}
+</style>
+</head>
+<body>
+<main id="strip" aria-label="__WRAPPED_TITLE__"></main>
+<button class="nav" id="prev" type="button" aria-label="Previous card"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6"></path></svg></button>
+<button class="nav" id="next" type="button" aria-label="Next card"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7.5 4 6 6-6 6"></path></svg></button>
+<script type="application/json" id="data">__WRAPPED_DATA__</script>
+<script>
+(() => {
+  const D = JSON.parse(document.getElementById('data').textContent);
+  const P = D.prompts, R = D.recent, per = D.period;
+  const isYear = /^\d{4}$/.test(D.label);
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const nf = n => Math.round(n).toLocaleString('en-US');
+  const cf = n => n >= 1e9 ? (n / 1e9).toFixed(1) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'K' : nf(n);
+  const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
+  const date = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+  const sameYear = per.first.slice(0, 4) === per.last.slice(0, 4);
+  const dShort = s => { const d = date(s); return d.getDate() + ' ' + MONTHS[d.getMonth()].slice(0, 3) + (sameYear ? '' : ' ' + d.getFullYear()); };
+  const dLong = s => { const d = date(s); return DAYS[(d.getDay() + 6) % 7] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()]; };
+  const hh = h => String(h).padStart(2, '0') + ':00';
+  const plural = (n, word) => nf(n) + ' ' + word + (n === 1 ? '' : 's');
+  const duration = ms => { const m = Math.round(ms / 60000); return m >= 60 ? Math.floor(m / 60) + 'h ' + (m % 60) + 'm' : m + ' min'; };
+
+  // Transcripts usually cover less than the prompt history. When they do, cards built from them say so.
+  const chip = R && R.partial ? 'last ' + R.days + ' days' : '';
+
+  const eyebrow = (label, scope) => `<p class="eyebrow rise">${esc(label)}${scope ? `<b>${esc(scope)}</b>` : ''}</p>`;
+  const line = (html, i) => `<p class="line rise" style="--i:${i}">${html}</p>`;
+  const note = (html, i) => html ? `<p class="note rise" style="--i:${i}">${html}</p>` : '';
+  const big = (text, i, count) => {
+    const n = String(text).length;
+    const [size, u] = n <= 3 ? ['s3', 34] : n <= 5 ? ['', 25] : n <= 7 ? ['s7', 18] : n <= 10 ? ['s10', 13.5] : ['s99', 10];
+    return `<div class="big ${size}" data-u="${u}" style="--i:${i}"${count != null ? ` data-count="${count}"` : ''}>${esc(text)}</div>`;
+  };
+  const rank = (items, o = {}) => {
+    const max = o.max || Math.max(...items.map(x => x.count));
+    const start = o.start || 1;
+    return `<ol class="rank${start === 1 ? ' lead' : ''}">` + items.map((x, j) =>
+      `<li class="rise" style="--i:${j + (o.i || 2)};--w:${(100 * x.count / max).toFixed(1)}%"><span class="n">${start + j}</span><span class="nm">${esc(x.name)}</span><span class="v">${nf(x.count)}</span></li>`
+    ).join('') + '</ol>';
+  };
+  const tile = (value, label, wide) => `<div class="tile rise${wide ? ' wide' : ''}"><b>${esc(value)}</b><span>${label}</span></div>`;
+  const bars = (values, height, cls) => {
+    const max = Math.max(...values, 1), peak = values.indexOf(max);
+    return `<div class="bars ${cls || ''}" aria-hidden="true">` + values.map((v, j) =>
+      `<i class="${j === peak ? 'peak' : ''}" style="--j:${j};height:calc(var(--u) * ${(Math.max(v / max * height, v ? 0.8 : 0.3)).toFixed(2)})"></i>`
+    ).join('') + '</div>';
+  };
+
+  const heatmap = () => {
+    const counts = Object.values(P.perDay).sort((a, b) => a - b);
+    const cap = counts[Math.floor(counts.length * 0.9)] || 1;
+    const first = date(per.first), last = date(per.last);
+    const start = new Date(first.getFullYear(), first.getMonth(), first.getDate() - (first.getDay() + 6) % 7);
+    let cells = '', j = 0;
+    for (let d = start; d <= last; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1), j++) {
+      const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      const n = P.perDay[key] || 0;
+      const level = d < first ? 'out' : n ? 'l' + Math.max(1, Math.ceil(4 * Math.min(n, cap) / cap)) : '';
+      cells += `<i class="${level}" style="--j:${j}"></i>`;
+    }
+    return `<div class="heat" style="--weeks:${Math.ceil(j / 7)}" role="img" aria-label="One square per day from ${dShort(per.first)} to ${dShort(per.last)}, brighter on busier days">${cells}</div>`
+      + `<p class="axis"><span>${dShort(per.first)}</span><span>${dShort(per.last)}</span></p>`;
+  };
+
+  const hourLine = h => h >= 22 || h < 5 ? 'Most people around you are asleep by then.'
+    : h < 9 ? 'Before most people have had their coffee.'
+    : h < 12 ? 'Mornings are when you get things done.'
+    : h < 14 ? 'Lunch can wait, it seems.'
+    : h < 18 ? 'The afternoon belongs to you.'
+    : 'The evening shift is yours.';
+
+  const cards = [];
+  const add = (k, decor, html) => cards.push({ k, decor, html });
+
+  add('k-vl', 'burst',
+    eyebrow('Claude Code Wrapped')
+    + big(isYear ? D.label : 'So far', 1)
+    + line(`Your ${isYear ? 'year' : 'time'} with Claude, from ${dShort(per.first)} to ${dShort(per.last)}.`, 2)
+    + note('Tap the card, use the arrow buttons or press the right arrow key to go on.', 3));
+
+  add('k-co', 'rings',
+    eyebrow('Prompts')
+    + line('You sent Claude', 1)
+    + big(nf(P.total), 2, P.total)
+    + line(P.sessions ? `prompts in ${nf(P.sessions)} sessions.` : 'prompts.', 3)
+    + note(`That is ${nf(P.total / P.activeDays)} on every day you showed up.`, 4));
+
+  const streak = P.longestStreak;
+  add('k-il', 'check',
+    eyebrow('Days')
+    + line(`You showed up on <em>${nf(P.activeDays)}</em> of ${nf(per.days)} days.`, 1)
+    + `<div class="rise" style="--i:2">${heatmap()}</div>`
+    + (streak.days > 1
+      ? line(`Longest streak: <em>${streak.days} days</em>`, 3) + note(`From ${dShort(streak.from)} to ${dShort(streak.to)}, without a day off.`, 4)
+      : note('You never came back two days in a row.', 3)));
+
+  const busiest = P.busiestDay, times = P.typicalDay ? busiest.count / P.typicalDay : 0;
+  add('k-pk', 'stripes',
+    eyebrow('Biggest day')
+    + big(nf(busiest.count), 1, busiest.count)
+    + line(`prompts on ${dLong(busiest.date)}.`, 2)
+    + note(times >= 1.5 ? `Your typical day has ${nf(P.typicalDay)}. This one had ${times.toFixed(1)} times that.` : `Your typical day has ${nf(P.typicalDay)}.`, 3));
+
+  add('k-li', 'blob',
+    eyebrow('Your hours')
+    + line('Your busiest hour starts at', 1)
+    + big(hh(P.peakHour), 2)
+    + `<div class="rise" style="--i:3" role="img" aria-label="Prompts per hour of the day. The peak is at ${hh(P.peakHour)}.">${bars(P.hours, 30)}</div>`
+    + '<p class="axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></p>'
+    + note(hourLine(P.peakHour) + (P.lateNight ? ` ${plural(P.lateNight, 'prompt')} came in between midnight and 5:00.` : ''), 4));
+
+  const peakDay = P.peakWeekday, workdays = P.weekdays.slice(0, 5);
+  const quiet = workdays.indexOf(Math.min(...workdays));
+  const weekend = P.weekdays[5] + P.weekdays[6];
+  add('k-vp', 'rings',
+    eyebrow('Your week')
+    + line(`<em>${DAYS[peakDay]}</em> is your day.`, 1)
+    + `<div class="rise" style="--i:2" role="img" aria-label="Prompts per weekday. The peak is ${DAYS[peakDay]}.">${bars(P.weekdays, 34, 'week')}</div>`
+    + `<p class="axis week">${DAYS.map((d, j) => `<span class="${j === peakDay ? 'peak' : ''}">${d.slice(0, 2)}</span>`).join('')}</p>`
+    + note(`${pct(P.weekdays[peakDay], P.total)}% of your prompts land on a ${DAYS[peakDay]}.`
+      + (quiet !== peakDay && workdays[quiet] < 0.3 * P.weekdays[peakDay] ? ` ${DAYS[quiet]} is the one weekday you mostly leave it alone.` : '')
+      + (weekend ? ` ${plural(weekend, 'prompt')} went out on a weekend.` : ' Not one prompt went out on a weekend.'), 3));
+
+  const projects = D.projects.top;
+  if (projects.length) add('k-pa', 'check',
+    eyebrow('Top projects')
+    + line(D.projects.count > 1
+      ? `You worked in ${D.projects.count} projects. <em>${esc(projects[0].name)}</em> got ${pct(projects[0].count, P.total)}% of your prompts.`
+      : `One project got all of you: <em>${esc(projects[0].name)}</em>.`, 1)
+    + rank(projects));
+
+  const phrases = D.catchphrases;
+  if (phrases.length) add('k-ip', 'stripes',
+    eyebrow('Things you say')
+    + line('Your most repeated prompt', 1)
+    + big('“' + phrases[0].name + '”', 2)
+    + note(`You typed it ${nf(phrases[0].count)} times.`
+      + (phrases.length > 1 ? ` Together, these ${phrases.length} are ${pct(phrases.reduce((a, x) => a + x.count, 0), P.typed)}% of everything you typed.` : ''), 3)
+    + (phrases.length > 1 ? rank(phrases.slice(1), { start: 2, max: phrases[0].count, i: 4 }) : ''));
+
+  if (D.slash.length) add('k-co', 'blob',
+    eyebrow('Slash commands')
+    + line(D.slashKinds > 1
+      ? `You used ${D.slashKinds} different commands. <em>${esc(D.slash[0].name)}</em> is your go-to.`
+      : `You used one command: <em>${esc(D.slash[0].name)}</em>.`, 1)
+    + rank(D.slash));
+
+  add('k-pk', 'rings',
+    eyebrow('How you ask')
+    + line(P.medianLength < 50 ? 'You keep it short.' : P.medianLength < 200 ? 'You say what you need and stop.' : 'You write Claude proper letters.', 1)
+    + '<div class="tiles">'
+    + tile(nf(P.medianLength), 'characters in your typical prompt')
+    + tile(nf(P.longest), 'characters in your longest one')
+    + tile(pct(P.questions, P.typed) + '%', 'of your prompts end in a question mark')
+    + tile(nf(P.pasted), 'prompts came with something pasted in')
+    + tile(nf(P.please) + ' × please', P.please + P.thanks
+      ? `and ${nf(P.thanks)} × thanks`
+      : 'and no thanks either. Claude did the work anyway.', true)
+    + '</div>');
+
+  if (R) {
+    if (chip) add('k-il', 'burst',
+      eyebrow('Up close')
+      + line(`The next cards look at your last <em>${R.days} days</em>.`, 1)
+      + note(`Claude Code deletes full session transcripts after 30 days unless you raise cleanupPeriodDays in your settings. Tools, models and tokens are counted from ${dShort(R.first)} to ${dShort(R.last)}.`, 2));
+
+    if (R.tools.length) add('k-li', 'stripes',
+      eyebrow('Top tools', chip)
+      + line(`Claude made <em>${nf(R.toolCalls)}</em> tool calls for you, with ${R.toolKinds} different tools.`, 1)
+      + rank(R.tools)
+      + note(R.toolErrors ? `${nf(R.toolErrors)} of them came back with an error. That is ${(100 * R.toolErrors / R.toolCalls).toFixed(1)}%.` : '', 7));
+
+    if (R.shell.length) add('k-vl', 'check',
+      eyebrow('In the shell', chip)
+      + line('The command Claude ran most for you', 1)
+      + big(R.shell[0].name, 2)
+      + note(`${nf(R.shell[0].count)} times, in ${nf(R.shellCalls)} shell calls.`, 3)
+      + (R.shell.length > 1 ? rank(R.shell.slice(1), { start: 2, max: R.shell[0].count, i: 4 }) : ''));
+
+    if (R.filesEdited) add('k-co', 'burst',
+      eyebrow('Files', chip)
+      + big(nf(R.filesEdited), 1, R.filesEdited)
+      + line(`files changed by Claude, in ${nf(R.edits)} edits.`, 2)
+      + note((R.extensions.length ? `Most edits went into ${esc(R.extensions[0].name)} files (${pct(R.extensions[0].count, R.edits)}%).` : '')
+        + (R.branches ? ` The work was spread over ${plural(R.branches, 'git branch').replace(/branchs$/, 'branches')}.` : ''), 3));
+
+    if (R.models.length) add('k-pv', 'blob',
+      eyebrow('Models', chip)
+      + line('Your top model was', 1)
+      + big(R.models[0].name, 2)
+      + note(`It wrote ${pct(R.models[0].replies, R.replies)}% of ${nf(R.replies)} replies.`, 3)
+      + (R.models.length > 1 ? rank(R.models.slice(1).map(m => ({ name: m.name, count: m.replies })), { start: 2, max: R.models[0].replies, i: 4 }) : ''));
+
+    if (R.tokens.output) add('k-vp', 'stripes',
+      eyebrow('Tokens', chip)
+      + line('Claude wrote you', 1)
+      + big(cf(R.tokens.output), 2)
+      + line('tokens.', 3)
+      + note((R.novels >= 1.5 ? `That is about ${nf(R.novels)} novels' worth of output.` : R.novels >= 0.7 ? "That is about one novel's worth of output." : '')
+        + (R.tokens.cacheRead ? ` To get there it re-read ${cf(R.tokens.cacheRead)} tokens of context from cache.` : ''), 4));
+
+    const big1 = R.biggestSession;
+    const odds = [
+      R.interruptions ? tile(nf(R.interruptions), 'times you interrupted Claude') : '',
+      R.thinkingMs ? tile(duration(R.thinkingMs), 'Claude spent thinking') : '',
+      R.agents ? tile(nf(R.agents), 'subagents sent out') : '',
+      R.skills.length ? tile(nf(R.skills.reduce((a, x) => a + x.count, 0)), `skill runs, mostly ${esc(R.skills[0].name)}`) : '',
+    ].filter(Boolean);
+    if (big1) odds.push(tile(nf(big1.toolCalls) + ' tool calls',
+      `in your biggest session${big1.title ? `, “${esc(big1.title)}”` : ''}${big1.project ? `, in ${esc(big1.project)}` : ''}${big1.date ? ` on ${dShort(big1.date)}` : ''}`, true));
+    if (odds.length) add('k-ip', 'rings',
+      eyebrow('Along the way', chip) + `<div class="tiles">${odds.join('')}</div>`);
+  }
+
+  add('k-li', 'burst',
+    eyebrow('Your type')
+    + line(isYear ? `In ${esc(D.label)} you were` : 'You are', 1)
+    + `<h2 class="title" style="--i:2">${esc(D.persona.name)}</h2>`
+    + note(D.persona.because.map(esc).join(' '), 3));
+
+  const list = items => '<ol>' + items.slice(0, 3).map((x, j) => `<li><span>${j + 1}</span>${esc(x.name)}</li>`).join('') + '</ol>';
+  const summaryText = [
+    `My ${isYear ? D.label : 'time'} in Claude Code (${dShort(per.first)} to ${dShort(per.last)})`,
+    `${nf(P.total)} prompts${P.sessions ? ` in ${nf(P.sessions)} sessions` : ''} on ${nf(P.activeDays)} days`,
+    `Longest streak: ${streak.days} days`,
+    `Busiest hour: ${hh(P.peakHour)}, busiest weekday: ${DAYS[peakDay]}`,
+    projects.length ? `Top projects: ${projects.slice(0, 3).map(x => x.name).join(', ')}` : '',
+    R && R.tools.length ? `Top tools${chip ? ` (${chip})` : ''}: ${R.tools.slice(0, 3).map(x => x.name).join(', ')}` : '',
+    R && R.models.length ? `Top model: ${R.models[0].name}` : '',
+    `Type: ${D.persona.name}`,
+  ].filter(Boolean).join('\n');
+  add('k-il', 'check',
+    eyebrow(isYear ? `Claude Code ${D.label}` : 'Claude Code so far')
+    + `<h2 class="title" style="--i:1;font-size:calc(var(--u) * 9)">${esc(D.persona.name)}</h2>`
+    + '<div class="sum rise" style="--i:2">'
+    + (projects.length ? `<div><h3>Top projects</h3>${list(projects)}</div>` : '')
+    + (R && R.tools.length ? `<div><h3>Top tools</h3>${list(R.tools)}</div>` : '')
+    + `<div><h3>Prompts</h3><p>${nf(P.total)}</p></div>`
+    + `<div><h3>Longest streak</h3><p>${streak.days} days</p></div>`
+    + `<div><h3>Busiest hour</h3><p>${hh(P.peakHour)}</p></div>`
+    + (R && R.models.length ? `<div><h3>Top model</h3><p>${esc(R.models[0].name)}</p></div>` : '')
+    + '</div>'
+    + '<button class="copy rise" style="--i:3" type="button" id="copy">Copy summary as text</button>'
+    + '<p class="copytext" id="copytext" hidden></p>'
+    + note(`Counted from the files in ~/.claude on this machine.${chip ? ` Tools and models cover the ${chip}.` : ''}`, 4));
+
+  // Build the strip.
+  const strip = document.getElementById('strip');
+  const brand = document.title;
+  strip.innerHTML = cards.map((c, n) =>
+    `<section class="card ${c.k}" aria-label="Card ${n + 1} of ${cards.length}"><div class="sheet">`
+    + `<div class="decor ${c.decor}" aria-hidden="true"><i></i><i></i></div>`
+    + `<div class="progress"><div aria-hidden="true">${cards.map((_, j) => `<i class="${j <= n ? 'done' : ''}"></i>`).join('')}</div>`
+    + `<p><span>${esc(brand)}</span><span>${n + 1} / ${cards.length}</span></p></div>`
+    + `<div class="inner">${c.html}</div></div></section>`
+  ).join('');
+
+  // A big number or word that has no space to wrap at is shrunk until it fits on one line.
+  const fit = () => strip.querySelectorAll('.big').forEach(el => {
+    if (el.dataset.count) el.textContent = nf(Number(el.dataset.count));
+    if (/\s/.test(el.textContent.trim())) return;
+    el.style.whiteSpace = 'nowrap';
+    el.style.fontSize = '';
+    const over = el.scrollWidth / el.clientWidth;
+    if (over > 1) el.style.fontSize = `calc(var(--u) * ${(el.dataset.u / over * 0.97).toFixed(2)})`;
+  });
+  fit();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+
+  const els = [...strip.children];
+  const prev = document.getElementById('prev'), next = document.getElementById('next');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let current = 0;
+
+  const go = n => {
+    n = Math.max(0, Math.min(els.length - 1, n));
+    els[n].scrollIntoView({ behavior: calm ? 'auto' : 'smooth', inline: 'start', block: 'nearest' });
+  };
+  const setCurrent = n => {
+    current = n;
+    prev.disabled = n === 0;
+    next.disabled = n === els.length - 1;
+  };
+
+  const countUp = card => {
+    if (calm) return;
+    card.querySelectorAll('[data-count]').forEach(el => {
+      const target = Number(el.dataset.count), began = performance.now();
+      const step = now => {
+        const t = Math.min(1, (now - began) / 900);
+        el.textContent = nf(target * (1 - Math.pow(1 - t, 3)));
+        if (t < 1 && card.classList.contains('on')) requestAnimationFrame(step);
+        else el.textContent = nf(target);
+      };
+      requestAnimationFrame(step);
+    });
+  };
+
+  // A card plays its entrance when it starts to show, and becomes the current one when most of it shows.
+  const watcher = new IntersectionObserver(entries => {
+    for (const e of entries) {
+      const card = e.target;
+      if (e.intersectionRatio >= 0.2 && !card.classList.contains('on')) { card.classList.add('on'); countUp(card); }
+      if (e.intersectionRatio === 0) card.classList.remove('on');
+      if (e.intersectionRatio >= 0.6) setCurrent(els.indexOf(card));
+    }
+  }, { root: strip, threshold: [0, 0.2, 0.6] });
+  els.forEach(el => watcher.observe(el));
+  setCurrent(0);
+
+  prev.addEventListener('click', () => go(current - 1));
+  next.addEventListener('click', () => go(current + 1));
+  strip.addEventListener('click', e => {
+    if (e.target.closest('button, a, .copytext')) return;
+    const sheet = e.target.closest('.sheet');
+    if (!sheet) return;
+    const box = sheet.getBoundingClientRect();
+    go(current + ((e.clientX - box.left) < box.width * 0.3 ? -1 : 1));
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); go(current + 1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(current - 1); }
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(els.length - 1);
+  });
+  let wheelLock = 0;
+  strip.addEventListener('wheel', e => {
+    if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || Math.abs(e.deltaY) < 12) return;
+    e.preventDefault();
+    if (Date.now() < wheelLock) return;
+    wheelLock = Date.now() + 550;
+    go(current + (e.deltaY > 0 ? 1 : -1));
+  }, { passive: false });
+
+  const copy = document.getElementById('copy'), copytext = document.getElementById('copytext');
+  copy.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(summaryText);
+      copy.textContent = 'Copied';
+      setTimeout(() => { copy.textContent = 'Copy summary as text'; }, 1800);
+    } catch (err) {
+      copytext.textContent = summaryText;
+      copytext.hidden = false;
+      copy.textContent = 'Copying is blocked here. Select the text below.';
+    }
+  });
+})();
+</script>
+</body>
+</html>
