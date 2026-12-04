@@ -28,7 +28,7 @@ The paths are relative to the folder this file is in.
 
 | Script | What it does | Arguments |
 | --- | --- | --- |
-| `scripts/wrapped.py` | Counts the usage and writes the page | `--out FILE`, `--year YEAR`, `--all`, `--json` (print the numbers, write no page) |
+| `scripts/wrapped.py` | Counts the usage and writes the page | `--out FILE`, `--year YEAR`, `--all`, `--json` (print the numbers, write no page), `--exclude PATTERN` (leave out matching projects, can be repeated), `--keep-automation` (count automated projects too) |
 | `scripts/test_wrapped.py` | Tests the counting against small sample files | none |
 
 ## How to run it
@@ -44,16 +44,23 @@ python3 scripts/wrapped.py --out FOLDER/index.html
 ```
 
 If the argument is a year, add `--year` with that year. If the argument is
-`all`, add `--all`. With no argument, the script covers the current year.
-In January it covers the year that just ended.
+`all`, add `--all`. If the user names projects to leave out, add
+`--exclude` once for each, with the folder name or a pattern like
+`*/scratch/*`. With no argument, the script covers the current year. In
+January it covers the year that just ended.
 
-The script prints four kinds of lines:
+The script prints five kinds of lines:
 
 - `title:` is the page's title.
 - `page:` is the path of the page.
 - `covers:` is the first and last day with prompts.
 - `note:` appears only when the cards about tools, shell commands, files,
   models and tokens cover less than the other cards, or are left out.
+- `excluded:` names one project folder that the page leaves out, and why.
+  By default the script leaves out projects that a tool, not a person, uses:
+  ones where nearly every session sends only the same prompt, like a menu
+  bar app that checks `/usage` every few minutes. These would otherwise
+  swamp the prompt and session counts.
 
 Finally, publish the page. If an artifact tool that publishes files is
 available, publish `index.html` with the title the script printed and the
@@ -85,6 +92,11 @@ If the script printed a `note:` line, pass it on in one sentence. Add a
 second sentence that raising `cleanupPeriodDays` in the Claude Code
 settings makes next year's summary cover a full year. Don't change that
 setting yourself.
+
+If the script printed `excluded:` lines, name the folders in one sentence
+and say they look automated, so they are left out. Offer to run it again
+with `--keep-automation` if one of them is the user's own work. If the user
+says another project is automated, run it again with `--exclude` for it.
 
 Then say in one sentence, each time the skill runs, that the page shows
 project names, slash command names, short repeated prompts and the title of

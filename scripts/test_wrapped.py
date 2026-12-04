@@ -278,6 +278,88 @@ class ReadTranscriptsTest(TempDirTest):
         self.assertIsNone(w.read_transcripts(self.dir / "nothing", None, None))
 
 
+class AutomationTest(TempDirTest):
+    PROBE = "/home/me/.local/share/SomeBar/Probe"
+
+    def probe_sessions(self, n=25):
+        return [prompt("/usage", project=self.PROBE, session=f"probe-{i}") for i in range(n)]
+
+    def history(self, records):
+        path = self.dir / "history.jsonl"
+        write_jsonl(path, records)
+        return path
+
+    def test_project_sending_one_prompt_per_session_is_automated(self):
+        path = self.history(self.probe_sessions())
+
+        self.assertEqual(w.automated_projects(path), {self.PROBE: "/usage"})
+
+    def test_person_repeating_a_short_prompt_is_not_automated(self):
+        records = [prompt("exit", session=f"s{i}") for i in range(25)]
+        records += [prompt(f"fix bug {i}", session=f"s{i}") for i in range(25)]
+
+        self.assertEqual(w.automated_projects(self.history(records)), {})
+
+    def test_few_repeated_sessions_are_not_automated(self):
+        path = self.history(self.probe_sessions(5))
+
+        self.assertEqual(w.automated_projects(path), {})
+
+    def test_automated_project_is_left_out_of_the_history(self):
+        path = self.history(self.probe_sessions() + [prompt("fix the test")])
+        skip, _ = w.projects_to_skip(path)
+
+        data = w.read_history(path, None, None, skip)
+
+        self.assertEqual(data["prompts"]["total"], 1)
+
+    def test_keep_automation_leaves_nothing_out(self):
+        path = self.history(self.probe_sessions() + [prompt("fix the test")])
+
+        _, excluded = w.projects_to_skip(path, keep_automation=True)
+
+        self.assertEqual(excluded, {})
+
+    def test_left_out_project_is_named_with_the_reason(self):
+        path = self.history(self.probe_sessions())
+
+        _, excluded = w.projects_to_skip(path)
+
+        self.assertIn("/usage", excluded[self.PROBE])
+
+    def test_exclude_pattern_matches_the_folder_name(self):
+        path = self.history([prompt("a"), prompt("b", project="/home/me/repos/beta")])
+        skip, excluded = w.projects_to_skip(path, ["bet?"])
+
+        data = w.read_history(path, None, None, skip)
+
+        self.assertEqual((data["prompts"]["total"], list(excluded)), (1, ["/home/me/repos/beta"]))
+
+    def test_exclude_pattern_matches_the_whole_path(self):
+        skip = w.Skip(patterns=["/home/me/scratch/*"])
+
+        self.assertTrue(skip("/home/me/scratch/try-1"))
+
+    def test_subfolder_of_a_left_out_project_is_left_out(self):
+        skip = w.Skip(folders=[self.PROBE])
+
+        self.assertTrue(skip(self.PROBE + "/sub"))
+
+    def test_folder_that_only_starts_with_the_same_name_is_kept(self):
+        skip = w.Skip(folders=[self.PROBE])
+
+        self.assertFalse(skip(self.PROBE + "2"))
+
+    def test_transcripts_of_a_left_out_project_are_not_counted(self):
+        kept = reply([tool_call("Read", {})])
+        left_out = dict(reply([tool_call("Bash", {"command": "ls"}, "toolu_2")], "msg_2"), cwd=self.PROBE)
+        write_jsonl(self.dir / "projects" / "a" / "s1.jsonl", [kept, left_out])
+
+        data = w.read_transcripts(self.dir / "projects", None, None, w.Skip(folders=[self.PROBE]))
+
+        self.assertEqual([t["name"] for t in data["tools"]], ["Read"])
+
+
 class PersonaTest(unittest.TestCase):
     PROMPTS = {"peakHour": 11, "medianLength": 41, "activeDays": 3}
 

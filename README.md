@@ -39,6 +39,16 @@ python3 ~/.claude/skills/claude-wrapped/scripts/wrapped.py --out wrapped.html
 
 This writes the same page to `wrapped.html`. Open it in a browser. The script takes `--year 2025` and `--all` too.
 
+### Leaving projects out
+
+Some tools run Claude Code on their own, for example a menu bar app that opens a session every few minutes to check `/usage`. Those sessions would swamp your counts, so the script leaves them out. It looks for projects where nearly every session sends only one prompt, and it's the same prompt each time. It prints an `excluded:` line for each project it leaves out.
+
+To count them anyway, add `--keep-automation`. To leave out more projects yourself, add `--exclude` with a folder name or a pattern. You can repeat it:
+
+```sh
+python3 scripts/wrapped.py --out wrapped.html --exclude scratch --exclude '*/tmp/*'
+```
+
 ## What it reads
 
 The script reads two things under `~/.claude`, or under `CLAUDE_CONFIG_DIR` if you set that.
