@@ -12,6 +12,14 @@ The cards cover how many prompts you sent, on which days, your busiest hour and 
 git clone https://github.com/The127/claude-wrapped ~/.claude/skills/claude-wrapped
 ```
 
+On Windows, use PowerShell:
+
+```powershell
+git clone https://github.com/The127/claude-wrapped "$HOME\.claude\skills\claude-wrapped"
+```
+
+Don't run the first command in cmd, and don't put the path in quotes. In both cases `~` is not turned into your home folder, and git creates a folder named `~` in the current folder instead, where Claude Code won't find the skill.
+
 This puts the skill where Claude Code looks for your personal skills. Start a new Claude Code session afterwards. The skill needs Python 3 and nothing else.
 
 ## Use it
