@@ -13,6 +13,7 @@ Nothing is sent anywhere. The output is one HTML file.
 import argparse
 import collections
 import datetime as dt
+import fnmatch
 import json
 import os
 import re
@@ -43,6 +44,12 @@ BOOKKEEPING_TOOLS = {"SubagentHandback"}
 RECORD_TYPES = ("assistant", "user", "ai-title")
 RECORD_MARKERS = tuple(f'"{kind}"' for kind in RECORD_TYPES)
 TRANSCRIPT_CARDS = "the cards about tools, shell commands, files, models and tokens"
+# A project counts as automated when a tool, not a person, starts its sessions: for example
+# a menu bar app that opens a session every few minutes only to send /usage. Its sessions
+# hold about one prompt each, and nearly every prompt is the same.
+AUTOMATION_MIN_PROMPTS = 20
+AUTOMATION_SAME_PROMPT = 0.9
+AUTOMATION_PROMPTS_PER_SESSION = 1.5
 
 
 def config_dir():
@@ -57,7 +64,76 @@ def in_range(when, start, end):
     return not ((start and when < start) or (end and when >= end))
 
 
-def read_history(path, start, end):
+def history_records(path):
+    """The records of the prompt history that carry a time, with that time."""
+    if not path.is_file():
+        return
+    with path.open(encoding="utf-8", errors="replace") as f:
+        for line in f:
+            try:
+                rec = json.loads(line)
+                when = dt.datetime.fromtimestamp(rec["timestamp"] / 1000)
+            except (ValueError, KeyError, TypeError, OSError):
+                continue
+            yield rec, when
+
+
+def automated_projects(path):
+    """The project folders in the history whose sessions a tool started, not a person.
+
+    Maps each folder to the prompt it repeats.
+    """
+    prompts = collections.Counter()
+    sessions = collections.defaultdict(set)
+    texts = collections.defaultdict(collections.Counter)
+    for rec, _ in history_records(path):
+        project = rec.get("project")
+        if not project:
+            continue
+        prompts[project] += 1
+        sessions[project].add(rec.get("sessionId"))
+        texts[project][(rec.get("display") or "").strip()] += 1
+    found = {}
+    for project, total in prompts.items():
+        text, same = texts[project].most_common(1)[0]
+        if (
+            total >= AUTOMATION_MIN_PROMPTS
+            and same >= AUTOMATION_SAME_PROMPT * total
+            and total <= AUTOMATION_PROMPTS_PER_SESSION * len(sessions[project])
+        ):
+            found[project] = text
+    return found
+
+
+class Skip:
+    """The project folders to leave out: automated ones, and the ones the user names."""
+
+    def __init__(self, folders=(), patterns=()):
+        self.folders = set(folders)
+        self.patterns = list(patterns)
+
+    def __call__(self, folder):
+        if not folder:
+            return False
+        if folder in self.folders or any(folder.startswith(f.rstrip("/") + "/") for f in self.folders):
+            return True
+        name = Path(folder).name
+        return any(fnmatch.fnmatch(folder, p) or fnmatch.fnmatch(name, p) for p in self.patterns)
+
+
+def projects_to_skip(path, patterns=(), keep_automation=False):
+    """What to leave out, and why, for each project folder in the history that is left out."""
+    automated = {} if keep_automation else automated_projects(path)
+    skip = Skip(automated, patterns)
+    reasons = {folder: f'automated, nearly every session only sends "{text}"' for folder, text in automated.items()}
+    for rec, _ in history_records(path):
+        folder = rec.get("project")
+        if folder and folder not in reasons and skip(folder):
+            reasons[folder] = "matches --exclude"
+    return skip, dict(sorted(reasons.items()))
+
+
+def read_history(path, start, end, skip=None):
     """Numbers from the prompt history, or None if there are no prompts in range."""
     per_day = collections.Counter()
     hours = [0] * 24
@@ -70,47 +146,39 @@ def read_history(path, start, end):
     lengths = []
     please = thanks = questions = pasted = late_night = 0
 
-    if not path.is_file():
-        return None
-    with path.open(encoding="utf-8", errors="replace") as f:
-        for line in f:
-            try:
-                rec = json.loads(line)
-                when = dt.datetime.fromtimestamp(rec["timestamp"] / 1000)
-            except (ValueError, KeyError, TypeError, OSError):
-                continue
-            if not in_range(when, start, end):
-                continue
-            text = (rec.get("display") or "").strip()
-            per_day[when.date().isoformat()] += 1
-            hours[when.hour] += 1
-            weekdays[when.weekday()] += 1
-            if when.hour < 5:
-                late_night += 1
-            if rec.get("sessionId"):
-                sessions.add(rec["sessionId"])
-            project = Path(rec.get("project") or "").name
-            if project:
-                projects[project] += 1
-                project_sessions[project].add(rec.get("sessionId"))
-            if rec.get("pastedContents"):
-                pasted += 1
+    for rec, when in history_records(path):
+        if not in_range(when, start, end) or (skip and skip(rec.get("project"))):
+            continue
+        text = (rec.get("display") or "").strip()
+        per_day[when.date().isoformat()] += 1
+        hours[when.hour] += 1
+        weekdays[when.weekday()] += 1
+        if when.hour < 5:
+            late_night += 1
+        if rec.get("sessionId"):
+            sessions.add(rec["sessionId"])
+        project = Path(rec.get("project") or "").name
+        if project:
+            projects[project] += 1
+            project_sessions[project].add(rec.get("sessionId"))
+        if rec.get("pastedContents"):
+            pasted += 1
 
-            command = SLASH.match(text)
-            if command:
-                slash["/" + command.group(1)] += 1
-                continue
-            if not text:
-                continue
-            lengths.append(len(text))
-            if text.endswith("?"):
-                questions += 1
-            if PLEASE.search(text):
-                please += 1
-            if THANKS.search(text):
-                thanks += 1
-            if len(text) <= 24 and len(text.split()) <= 3:
-                phrases[text.lower()] += 1
+        command = SLASH.match(text)
+        if command:
+            slash["/" + command.group(1)] += 1
+            continue
+        if not text:
+            continue
+        lengths.append(len(text))
+        if text.endswith("?"):
+            questions += 1
+        if PLEASE.search(text):
+            please += 1
+        if THANKS.search(text):
+            thanks += 1
+        if len(text) <= 24 and len(text.split()) <= 3:
+            phrases[text.lower()] += 1
 
     if not per_day:
         return None
@@ -400,13 +468,15 @@ class TranscriptCounts:
         }
 
 
-def read_transcripts(root, start, end):
+def read_transcripts(root, start, end, skip=None):
     """Numbers from the session transcripts, or None if there are none in range."""
     counts = TranscriptCounts()
     for path in transcript_files(root):
         for rec in transcript_records(path):
             if rec["type"] == "ai-title":
                 counts.titles[rec.get("sessionId")] = rec.get("aiTitle")
+                continue
+            if skip and skip(rec.get("cwd")):
                 continue
             when = parse_time(rec.get("timestamp"))
             if when is not None and in_range(when, start, end):
@@ -453,15 +523,15 @@ def persona(prompts, recent):
     return {"name": f"The {time_word} {noun}", "because": because}
 
 
-def collect(year):
+def collect(year, skip=None):
     start = dt.datetime(year, 1, 1) if year else None
     end = dt.datetime(year + 1, 1, 1) if year else None
     base = config_dir()
-    data = read_history(base / "history.jsonl", start, end)
+    data = read_history(base / "history.jsonl", start, end, skip)
     if data is None:
         return None
     data["label"] = str(year) if year else "so far"
-    recent = read_transcripts(base / "projects", start, end)
+    recent = read_transcripts(base / "projects", start, end, skip)
     if recent:
         recent["partial"] = recent["days"] < FULL_COVERAGE * data["period"]["days"]
     data["recent"] = recent
@@ -503,10 +573,23 @@ def main():
     parser.add_argument("--all", action="store_true", help="cover everything on disk, not one year")
     parser.add_argument("--out", type=Path, help="where to write the page")
     parser.add_argument("--json", action="store_true", help="print the numbers as JSON and write no page")
+    parser.add_argument(
+        "--exclude",
+        action="append",
+        default=[],
+        metavar="PATTERN",
+        help="leave out projects whose folder or folder name matches PATTERN (* and ? work); can be repeated",
+    )
+    parser.add_argument(
+        "--keep-automation",
+        action="store_true",
+        help="count projects that look automated too, instead of leaving them out",
+    )
     args = parser.parse_args()
 
     year = None if args.all else args.year
-    data = collect(year)
+    skip, excluded = projects_to_skip(config_dir() / "history.jsonl", args.exclude, args.keep_automation)
+    data = collect(year, skip)
     if data is None:
         where = config_dir() / "history.jsonl"
         scope = f"in {year}" if year else "at all"
@@ -525,6 +608,8 @@ def main():
     note = coverage_note(data)
     if note:
         print(f"note: {note}")
+    for folder, reason in excluded.items():
+        print(f"excluded: {folder} ({reason})")
 
 
 if __name__ == "__main__":
